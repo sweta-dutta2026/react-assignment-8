@@ -1,28 +1,158 @@
 
 import React, { useEffect, useMemo, useState } from "react";
+
 import {
-  ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  Legend,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  LineChart,
+  Line
 } from "recharts";
 
 import {
-  Wallet, LayoutDashboard, ArrowLeftRight, ChartNoAxesCombined,
-  Settings, TrendingUp, TrendingDown, Plus, Trash2, Download,
-  Search, IndianRupee, CalendarDays, ReceiptText, ArrowUpRight,
-  ArrowDownRight, Sparkles
+  Wallet,
+  LayoutDashboard,
+  ArrowLeftRight,
+  ChartNoAxesCombined,
+  TrendingUp,
+  TrendingDown,
+  Plus,
+  Trash2,
+  Download,
+  Search,
+  IndianRupee,
+  CalendarDays,
+  ReceiptText,
+  ArrowUpRight,
+  ArrowDownRight,
+  Sparkles,
+  Moon,
+  Sun
 } from "lucide-react";
 
 const CATEGORIES = [
-  "Food", "Transport", "Shopping", "Bills", "Entertainment",
-  "Health", "Education", "Salary", "Freelance", "Other"
+  "Food",
+  "Transport",
+  "Shopping",
+  "Bills",
+  "Entertainment",
+  "Health",
+  "Education",
+  "Salary",
+  "Freelance",
+  "Other"
 ];
 
 const COLORS = [
-  "#7567F8", "#22B58A", "#F5A34A", "#F07882",
-  "#54A3E8", "#A77BEA", "#E5BD54", "#48A9A6"
+  "#7567F8",
+  "#22B58A",
+  "#F5A34A",
+  "#F07882",
+  "#54A3E8",
+  "#A77BEA",
+  "#E5BD54",
+  "#48A9A6"
 ];
 
 const STORAGE_KEY = "expense-tracker-transactions-v1";
+const THEME_KEY = "spendwise-theme";
+
+function getLocalDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+const today = getLocalDate();
+const currentMonth = today.slice(0, 7);
+
+function getSampleTransactions() {
+  const [year, month] = currentMonth.split("-").map(Number);
+  const lastDay = new Date(year, month, 0).getDate();
+  const currentDay = new Date().getDate();
+
+  const dateAgo = (days) => {
+    const day = Math.max(1, Math.min(lastDay, currentDay - days));
+    return `${currentMonth}-${String(day).padStart(2, "0")}`;
+  };
+
+  return [
+    {
+      id: 1001,
+      title: "Monthly Salary",
+      amount: 35000,
+      type: "income",
+      category: "Salary",
+      date: dateAgo(0)
+    },
+    {
+      id: 1002,
+      title: "Grocery Shopping",
+      amount: 1800,
+      type: "expense",
+      category: "Food",
+      date: dateAgo(1)
+    },
+    {
+      id: 1003,
+      title: "Freelance Project",
+      amount: 5000,
+      type: "income",
+      category: "Freelance",
+      date: dateAgo(2)
+    },
+    {
+      id: 1004,
+      title: "Electricity Bill",
+      amount: 1200,
+      type: "expense",
+      category: "Bills",
+      date: dateAgo(3)
+    },
+    {
+      id: 1005,
+      title: "College Transport",
+      amount: 900,
+      type: "expense",
+      category: "Transport",
+      date: dateAgo(4)
+    },
+    {
+      id: 1006,
+      title: "Shopping",
+      amount: 2500,
+      type: "expense",
+      category: "Shopping",
+      date: dateAgo(5)
+    },
+    {
+      id: 1007,
+      title: "Online Course",
+      amount: 1500,
+      type: "expense",
+      category: "Education",
+      date: dateAgo(6)
+    },
+    {
+      id: 1008,
+      title: "Medical Expenses",
+      amount: 700,
+      type: "expense",
+      category: "Health",
+      date: dateAgo(7)
+    }
+  ];
+}
 
 const money = (amount) =>
   new Intl.NumberFormat("en-IN", {
@@ -31,19 +161,32 @@ const money = (amount) =>
     maximumFractionDigits: 0
   }).format(Number(amount || 0));
 
-const today = new Date().toISOString().slice(0, 10);
-const currentMonth = today.slice(0, 7);
-
 function readTransactions() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved) {
+      const parsed = JSON.parse(saved);
+
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+
+    // Add demo transactions when no transactions are saved.
+    return getSampleTransactions();
   } catch {
-    return [];
+    return getSampleTransactions();
   }
 }
 
 export default function App() {
   const [transactions, setTransactions] = useState(readTransactions);
+
+  const [darkMode, setDarkMode] = useState(
+    () => localStorage.getItem(THEME_KEY) === "dark"
+  );
+
   const [type, setType] = useState("expense");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -57,36 +200,47 @@ export default function App() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
   }, [transactions]);
 
+  useEffect(() => {
+    localStorage.setItem(THEME_KEY, darkMode ? "dark" : "light");
+  }, [darkMode]);
+
   const monthTransactions = useMemo(
-    () => transactions.filter(item =>
-      item.date.slice(0, 7) === selectedMonth
-    ),
+    () =>
+      transactions.filter(
+        (item) => item.date.slice(0, 7) === selectedMonth
+      ),
     [transactions, selectedMonth]
   );
 
   const income = monthTransactions
-    .filter(item => item.type === "income")
-    .reduce((sum, item) => sum + item.amount, 0);
+    .filter((item) => item.type === "income")
+    .reduce((sum, item) => sum + Number(item.amount), 0);
 
   const expenses = monthTransactions
-    .filter(item => item.type === "expense")
-    .reduce((sum, item) => sum + item.amount, 0);
+    .filter((item) => item.type === "expense")
+    .reduce((sum, item) => sum + Number(item.amount), 0);
 
   const balance = income - expenses;
 
   const visibleTransactions = useMemo(() => {
     return [...monthTransactions]
-      .filter(item =>
-        filterCategory === "All" || item.category === filterCategory
+      .filter(
+        (item) =>
+          filterCategory === "All" ||
+          item.category === filterCategory
       )
-      .filter(item => {
+      .filter((item) => {
         const term = search.toLowerCase().trim();
-        return !term ||
+
+        return (
+          !term ||
           item.title.toLowerCase().includes(term) ||
-          item.category.toLowerCase().includes(term);
+          item.category.toLowerCase().includes(term)
+        );
       })
-      .sort((a, b) =>
-        b.date.localeCompare(a.date) || b.id - a.id
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) || b.id - a.id
       );
   }, [monthTransactions, filterCategory, search]);
 
@@ -94,10 +248,10 @@ export default function App() {
     const totals = {};
 
     monthTransactions
-      .filter(item => item.type === "expense")
-      .forEach(item => {
+      .filter((item) => item.type === "expense")
+      .forEach((item) => {
         totals[item.category] =
-          (totals[item.category] || 0) + item.amount;
+          (totals[item.category] || 0) + Number(item.amount);
       });
 
     return Object.entries(totals).map(([name, value]) => ({
@@ -107,17 +261,21 @@ export default function App() {
   }, [monthTransactions]);
 
   const incomeExpenseData = [
-    { name: "This month", Income: income, Expense: expenses }
+    {
+      name: "This month",
+      Income: income,
+      Expense: expenses
+    }
   ];
 
   const dailyTrend = useMemo(() => {
     const totals = {};
 
     monthTransactions
-      .filter(item => item.type === "expense")
-      .forEach(item => {
+      .filter((item) => item.type === "expense")
+      .forEach((item) => {
         totals[item.date] =
-          (totals[item.date] || 0) + item.amount;
+          (totals[item.date] || 0) + Number(item.amount);
       });
 
     return Object.entries(totals)
@@ -125,7 +283,10 @@ export default function App() {
       .map(([day, total]) => ({
         day: new Date(`${day}T00:00:00`).toLocaleDateString(
           "en-IN",
-          { day: "numeric", month: "short" }
+          {
+            day: "numeric",
+            month: "short"
+          }
         ),
         Expense: total
       }));
@@ -155,7 +316,7 @@ export default function App() {
       date
     };
 
-    setTransactions(previous => [newItem, ...previous]);
+    setTransactions((previous) => [newItem, ...previous]);
     setTitle("");
     setAmount("");
     setDate(today);
@@ -163,27 +324,39 @@ export default function App() {
 
   function deleteTransaction(id) {
     if (window.confirm("Delete this transaction?")) {
-      setTransactions(previous =>
-        previous.filter(item => item.id !== id)
+      setTransactions((previous) =>
+        previous.filter((item) => item.id !== id)
       );
     }
   }
 
   function exportCSV() {
     const headings = [
-      "Description", "Type", "Category", "Amount (INR)", "Date"
+      "Description",
+      "Type",
+      "Category",
+      "Amount (INR)",
+      "Date"
     ];
 
-    const rows = visibleTransactions.map(item => [
-      item.title, item.type, item.category, item.amount, item.date
+    const rows = visibleTransactions.map((item) => [
+      item.title,
+      item.type,
+      item.category,
+      item.amount,
+      item.date
     ]);
 
     const csv = [headings, ...rows]
-      .map(row =>
-        row.map(value =>
-          `"${String(value).replaceAll('"', '""')}"`
-        ).join(",")
-      ).join("\n");
+      .map((row) =>
+        row
+          .map(
+            (value) =>
+              `"${String(value).replaceAll('"', '""')}"`
+          )
+          .join(",")
+      )
+      .join("\n");
 
     const blob = new Blob([csv], {
       type: "text/csv;charset=utf-8;"
@@ -206,8 +379,18 @@ export default function App() {
     year: "numeric"
   });
 
+  const axisColor = darkMode ? "#aebbd0" : "#777b91";
+  const gridColor = darkMode ? "#35445a" : "#eceef5";
+
+  const tooltipStyle = {
+    backgroundColor: darkMode ? "#1d293b" : "#ffffff",
+    border: `1px solid ${darkMode ? "#40506a" : "#e9eaf1"}`,
+    borderRadius: "10px",
+    color: darkMode ? "#e5eaf2" : "#25263b"
+  };
+
   return (
-    <div className="dashboard-layout">
+    <div className={`dashboard-layout ${darkMode ? "dark-mode" : ""}`}>
 
       {/* SIDEBAR */}
       <aside className="sidebar">
@@ -215,6 +398,7 @@ export default function App() {
           <div className="brand-logo">
             <Wallet size={23} />
           </div>
+
           <div>
             <h2>SpendWise</h2>
             <span>Finance Manager</span>
@@ -260,21 +444,44 @@ export default function App() {
       {/* MAIN CONTENT */}
       <main className="main-content">
 
-        {/* TOP HEADER */}
+        {/* HEADER */}
         <header className="dashboard-header">
           <div>
-            <p className="header-date">PERSONAL FINANCE / OVERVIEW</p>
+            <p className="header-date">
+              PERSONAL FINANCE / OVERVIEW
+            </p>
             <h1>Dashboard</h1>
           </div>
 
           <div className="header-actions">
+            <button
+              className="theme-toggle"
+              type="button"
+              onClick={() => setDarkMode((previous) => !previous)}
+              aria-label={
+                darkMode
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+              title={
+                darkMode
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+            >
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+              <span>{darkMode ? "Light Mode" : "Dark Mode"}</span>
+            </button>
+
             <div className="month-picker">
               <CalendarDays size={17} />
               <input
                 type="month"
                 aria-label="Select month"
                 value={selectedMonth}
-                onChange={e => setSelectedMonth(e.target.value)}
+                onChange={(event) =>
+                  setSelectedMonth(event.target.value)
+                }
               />
             </div>
           </div>
@@ -284,7 +491,8 @@ export default function App() {
         <section className="welcome-banner" id="overview">
           <div className="welcome-content">
             <span className="welcome-tag">
-              <Sparkles size={14} /> YOUR FINANCIAL SPACE
+              <Sparkles size={14} />
+              YOUR FINANCIAL SPACE
             </span>
 
             <h2>Take control of your money.</h2>
@@ -305,7 +513,6 @@ export default function App() {
 
         {/* SUMMARY */}
         <section className="summary-grid">
-
           <SummaryCard
             label="Total Balance"
             value={money(balance)}
@@ -332,7 +539,6 @@ export default function App() {
             tone="orange"
             trend="Monthly spending"
           />
-
         </section>
 
         {/* MAIN PANELS */}
@@ -340,10 +546,11 @@ export default function App() {
 
           {/* ADD TRANSACTION */}
           <div className="panel form-panel" id="add-transaction">
-
             <div className="panel-heading">
               <div>
-                <span className="panel-kicker">TRANSACTION MANAGER</span>
+                <span className="panel-kicker">
+                  TRANSACTION MANAGER
+                </span>
                 <h3>Add transaction</h3>
               </div>
 
@@ -353,7 +560,6 @@ export default function App() {
             </div>
 
             <form onSubmit={handleSubmit}>
-
               <div className="type-switch">
                 <button
                   type="button"
@@ -381,7 +587,7 @@ export default function App() {
               <label>Description</label>
               <input
                 value={title}
-                onChange={e => setTitle(e.target.value)}
+                onChange={(event) => setTitle(event.target.value)}
                 placeholder="e.g. Grocery shopping"
                 maxLength={60}
                 required
@@ -395,7 +601,7 @@ export default function App() {
                   min="0.01"
                   step="0.01"
                   value={amount}
-                  onChange={e => setAmount(e.target.value)}
+                  onChange={(event) => setAmount(event.target.value)}
                   placeholder="0.00"
                   required
                 />
@@ -404,14 +610,15 @@ export default function App() {
               <label>Category</label>
               <select
                 value={category}
-                onChange={e => setCategory(e.target.value)}
+                onChange={(event) => setCategory(event.target.value)}
               >
                 {(type === "expense"
-                  ? CATEGORIES.filter(c =>
-                      !["Salary", "Freelance"].includes(c)
+                  ? CATEGORIES.filter(
+                      (item) =>
+                        !["Salary", "Freelance"].includes(item)
                     )
                   : ["Salary", "Freelance", "Other"]
-                ).map(item => (
+                ).map((item) => (
                   <option key={item} value={item}>
                     {item}
                   </option>
@@ -422,7 +629,7 @@ export default function App() {
               <input
                 type="date"
                 value={date}
-                onChange={e => setDate(e.target.value)}
+                onChange={(event) => setDate(event.target.value)}
                 required
               />
 
@@ -435,7 +642,6 @@ export default function App() {
 
           {/* TRANSACTIONS */}
           <div className="panel transactions-panel" id="transactions">
-
             <div className="panel-heading">
               <div>
                 <span className="panel-kicker">YOUR ACTIVITY</span>
@@ -444,6 +650,7 @@ export default function App() {
 
               <button
                 className="export-button"
+                type="button"
                 onClick={exportCSV}
               >
                 <Download size={16} />
@@ -457,18 +664,20 @@ export default function App() {
                 <input
                   placeholder="Search transactions..."
                   value={search}
-                  onChange={e => setSearch(e.target.value)}
+                  onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
 
               <select
                 aria-label="Filter by category"
                 value={filterCategory}
-                onChange={e => setFilterCategory(e.target.value)}
+                onChange={(event) =>
+                  setFilterCategory(event.target.value)
+                }
               >
                 <option>All</option>
-                {CATEGORIES.map(c => (
-                  <option key={c}>{c}</option>
+                {CATEGORIES.map((item) => (
+                  <option key={item}>{item}</option>
                 ))}
               </select>
             </div>
@@ -483,14 +692,14 @@ export default function App() {
                   </span>
                 </div>
               ) : (
-                visibleTransactions.map(item => (
+                visibleTransactions.map((item) => (
                   <div className="transaction-row" key={item.id}>
-
                     <div className={`transaction-symbol ${item.type}`}>
-                      {item.type === "income"
-                        ? <ArrowDownRight size={19} />
-                        : <ArrowUpRight size={19} />
-                      }
+                      {item.type === "income" ? (
+                        <ArrowDownRight size={19} />
+                      ) : (
+                        <ArrowUpRight size={19} />
+                      )}
                     </div>
 
                     <div className="transaction-info">
@@ -503,20 +712,22 @@ export default function App() {
                       </span>
                     </div>
 
-                    <strong className={`transaction-amount ${item.type}`}>
+                    <strong
+                      className={`transaction-amount ${item.type}`}
+                    >
                       {item.type === "income" ? "+" : "−"}
                       {money(item.amount)}
                     </strong>
 
                     <button
                       className="delete-button"
+                      type="button"
                       title="Delete transaction"
                       aria-label={`Delete ${item.title}`}
                       onClick={() => deleteTransaction(item.id)}
                     >
                       <Trash2 size={16} />
                     </button>
-
                   </div>
                 ))
               )}
@@ -525,16 +736,16 @@ export default function App() {
             <p className="list-footer">
               {visibleTransactions.length} transactions · {monthName}
             </p>
-
           </div>
         </section>
 
         {/* ANALYTICS */}
         <section className="charts-section" id="analytics">
-
           <div className="section-title">
             <div>
-              <span className="panel-kicker">FINANCIAL INSIGHTS</span>
+              <span className="panel-kicker">
+                FINANCIAL INSIGHTS
+              </span>
               <h3>Analytics overview</h3>
             </div>
 
@@ -542,7 +753,6 @@ export default function App() {
           </div>
 
           <div className="chart-grid">
-
             <ChartPanel title="Spending by category">
               {expenseByCategory.length ? (
                 <ResponsiveContainer width="100%" height={250}>
@@ -564,34 +774,50 @@ export default function App() {
                         />
                       ))}
                     </Pie>
-                    <Tooltip formatter={value => money(value)} />
+
+                    <Tooltip
+                      formatter={(value) => money(value)}
+                      contentStyle={tooltipStyle}
+                    />
                     <Legend />
                   </PieChart>
                 </ResponsiveContainer>
-              ) : <ChartEmpty />}
+              ) : (
+                <ChartEmpty />
+              )}
             </ChartPanel>
 
             <ChartPanel title="Income vs expenses">
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart
                   data={incomeExpenseData}
-                  margin={{ top: 12, right: 8, left: 0, bottom: 4 }}
+                  margin={{
+                    top: 12,
+                    right: 8,
+                    left: 0,
+                    bottom: 4
+                  }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
-                    stroke="#eceef5"
+                    stroke={gridColor}
                   />
                   <XAxis
                     dataKey="name"
                     tickLine={false}
                     axisLine={false}
+                    tick={{ fill: axisColor, fontSize: 11 }}
                   />
                   <YAxis
                     tickLine={false}
                     axisLine={false}
+                    tick={{ fill: axisColor, fontSize: 11 }}
                   />
-                  <Tooltip formatter={value => money(value)} />
+                  <Tooltip
+                    formatter={(value) => money(value)}
+                    contentStyle={tooltipStyle}
+                  />
                   <Legend />
                   <Bar
                     dataKey="Income"
@@ -612,23 +838,33 @@ export default function App() {
                 <ResponsiveContainer width="100%" height={250}>
                   <LineChart
                     data={dailyTrend}
-                    margin={{ top: 12, right: 12, left: 0, bottom: 4 }}
+                    margin={{
+                      top: 12,
+                      right: 12,
+                      left: 0,
+                      bottom: 4
+                    }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke="#eceef5"
+                      stroke={gridColor}
                     />
                     <XAxis
                       dataKey="day"
                       tickLine={false}
                       axisLine={false}
+                      tick={{ fill: axisColor, fontSize: 11 }}
                     />
                     <YAxis
                       tickLine={false}
                       axisLine={false}
+                      tick={{ fill: axisColor, fontSize: 11 }}
                     />
-                    <Tooltip formatter={value => money(value)} />
+                    <Tooltip
+                      formatter={(value) => money(value)}
+                      contentStyle={tooltipStyle}
+                    />
                     <Line
                       type="monotone"
                       dataKey="Expense"
@@ -639,30 +875,39 @@ export default function App() {
                     />
                   </LineChart>
                 </ResponsiveContainer>
-              ) : <ChartEmpty />}
+              ) : (
+                <ChartEmpty />
+              )}
             </ChartPanel>
-
           </div>
         </section>
 
         <footer className="app-footer">
-          SpendWise © {new Date().getFullYear()} · Your personal finance dashboard
+          SpendWise © {new Date().getFullYear()} · Your personal
+          finance dashboard
           <br />
           Your data is stored locally in this browser.
         </footer>
-
       </main>
     </div>
   );
 }
 
-function SummaryCard({ label, value, icon, tone, note, trend }) {
+function SummaryCard({
+  label,
+  value,
+  icon,
+  tone,
+  note,
+  trend
+}) {
   return (
     <article className="summary-card">
       <div className="summary-top">
         <div className={`summary-icon ${tone}`}>{icon}</div>
         <span className="summary-trend">{trend}</span>
       </div>
+
       <p>{label}</p>
       <h3>{value}</h3>
       <span className="summary-note">{note}</span>
